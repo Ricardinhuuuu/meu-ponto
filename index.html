@@ -8,12 +8,68 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Meu Ponto</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #0052d6; }
-  body { box-sizing: border-box; padding-top: env(safe-area-inset-top); }
-  iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
+  html,body{margin:0;height:100%;background:#0052d6;font-family:system-ui,sans-serif}
+  body{box-sizing:border-box;padding-top:env(safe-area-inset-top);color:#fff}
+  iframe{display:block;width:100%;height:100%;border:0;background:#fff}
+  #tela{position:fixed;inset:0;background:#0052d6;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;padding:24px;text-align:center}
+  #tela[hidden]{display:none}
+  button,a.btn,input{font:inherit;padding:12px 18px;border-radius:10px;border:0;max-width:100%;box-sizing:border-box}
+  button,a.btn{background:#fff;color:#0052d6;font-weight:600;text-decoration:none}
+  input{width:320px}
+  [hidden]{display:none!important}
 </style>
 </head>
 <body>
-<iframe src="https://script.google.com/macros/s/AKfycbx3rkHJAjyHPv7ISQqPgewcFQNmcoD2ic3XKkYSyoY9sYIQq8P7-ccEPUMttOLUU2oYCg/exec" title="Meu Ponto" allow="geolocation; camera"></iframe>
+<iframe id="app" title="Meu Ponto" allow="geolocation; camera"></iframe>
+<div id="tela">
+  <strong id="msg">Sincronizando…</strong>
+  <input id="link" type="url" placeholder="Cole o link que termina em /exec" hidden>
+  <button id="salvar" hidden>Salvar link</button>
+  <button id="tentar" hidden>Tentar de novo</button>
+  <a id="abrir" class="btn" hidden>Abrir direto</a>
+</div>
+<script>
+// Cole aqui o link /exec (ou informe na primeira abertura do app)
+const LINK_FIXO = "COLE_AQUI_O_LINK_EXEC";
+const $ = id => document.getElementById(id);
+const valido = u => /^https:\/\/script\.google\.com\/.+\/exec$/.test(u || "");
+let url = valido(LINK_FIXO) ? LINK_FIXO : "";
+try { if (!url) url = localStorage.getItem("meuPontoUrl") || ""; } catch (e) {}
+let timer, saiuEm = 0, carregando = false;
+
+function mostrar(texto, ids) {
+  $("tela").hidden = false; $("msg").textContent = texto;
+  ["link","salvar","tentar","abrir"].forEach(i => $(i).hidden = !ids.includes(i));
+}
+function carregar() {
+  clearTimeout(timer);
+  if (!valido(url)) return mostrar("Informe o link do aplicativo", ["link","salvar"]);
+  $("abrir").href = url;
+  if (!navigator.onLine) return mostrar("Sem internet. O app abre quando a conexão voltar.", ["tentar"]);
+  carregando = true;
+  mostrar("Sincronizando…", []);
+  $("app").src = url + "?t=" + Date.now();   // evita versão antiga em cache
+  timer = setTimeout(() => mostrar("Está demorando para entrar.", ["tentar","abrir"]), 12000);
+}
+$("app").addEventListener("load", () => {
+  if (!carregando) return;
+  carregando = false; clearTimeout(timer); $("tela").hidden = true;
+});
+$("salvar").onclick = () => {
+  const u = $("link").value.trim();
+  if (!valido(u)) return mostrar("Link inválido: ele deve terminar em /exec", ["link","salvar"]);
+  url = u;
+  try { localStorage.setItem("meuPontoUrl", u); } catch (e) {}
+  carregar();
+};
+$("tentar").onclick = carregar;
+addEventListener("online", () => { if (!$("tela").hidden) carregar(); });
+// atualiza os dados ao voltar para o app depois de 10 minutos fora
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) saiuEm = Date.now();
+  else if (saiuEm && Date.now() - saiuEm > 600000) carregar();
+});
+carregar();
+</script>
 </body>
 </html>
